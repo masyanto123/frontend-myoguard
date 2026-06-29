@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:get_storage/get_storage.dart';
 
 class AnalitikController extends GetxController {
-  final String baseUrl = 'http://172.20.10.13:5000'; 
+  final String baseUrl = 'http://192.168.18.6:5000'; 
   final box = GetStorage(); 
 
   var isMingguan = true.obs;
@@ -65,6 +65,9 @@ class AnalitikController extends GetxController {
       Get.snackbar("Akses Terblokir", "ID User tidak terbaca di memori. Silakan Logout dan Login ulang.", backgroundColor: Colors.orange, colorText: Colors.white, duration: const Duration(seconds: 5));
       return;
     }
+
+    // Tambahkan logika ini untuk menentukan parameter URL
+    String rangeParam = isMingguan.value ? 'mingguan' : 'bulanan';
 
     try {
       final response = await http.get(Uri.parse('$baseUrl/api/analitik/$userId'));

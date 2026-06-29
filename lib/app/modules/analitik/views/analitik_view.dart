@@ -184,43 +184,65 @@ class AnalitikView extends GetView<AnalitikController> {
           const SizedBox(height: 24),
           SizedBox(
             height: 200,
-            child: Obx(() => LineChart(
-              LineChartData(
-                gridData: FlGridData(show: true, drawVerticalLine: false),
-                titlesData: FlTitlesData(
-                  rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-                        if (value.toInt() >= 0 && value.toInt() < days.length) {
-                          return Padding(padding: const EdgeInsets.only(top: 8), child: Text(days[value.toInt()], style: const TextStyle(fontSize: 12)));
-                        }
-                        return const Text('');
-                      },
+            child: Obx(() {
+              // 1. Buat Widget Grafiknya
+              Widget chartWidget = LineChart(
+                LineChartData(
+                  gridData: const FlGridData(show: true, drawVerticalLine: false),
+                  titlesData: FlTitlesData(
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) {
+                          if (controller.isMingguan.value) {
+                            const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+                            if (value.toInt() >= 0 && value.toInt() < days.length) {
+                              return Padding(padding: const EdgeInsets.only(top: 8), child: Text(days[value.toInt()], style: const TextStyle(fontSize: 11)));
+                            }
+                          } else {
+                            if (value.toInt() % 5 == 0) {
+                              return Padding(padding: const EdgeInsets.only(top: 8), child: Text('${value.toInt() + 1}', style: const TextStyle(fontSize: 10)));
+                            }
+                          }
+                          return const Text('');
+                        },
+                      ),
                     ),
                   ),
+                  borderData: FlBorderData(show: false),
+                  minX: 0,
+                  // Sesuaikan batas maksimal grafik (6 untuk mingguan, sesuai jumlah data untuk bulanan)
+                  maxX: controller.isMingguan.value ? 6 : (controller.lineSpots.length > 1 ? controller.lineSpots.length.toDouble() - 1 : 29),
+                  minY: 0,
+                  maxY: 100,
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: controller.lineChartData,
+                      isCurved: true,
+                      color: Colors.blue,
+                      barWidth: 4,
+                      isStrokeCapRound: true,
+                      dotData: const FlDotData(show: true), 
+                      belowBarData: BarAreaData(show: true, color: Colors.blue.withOpacity(0.1)),
+                    ),
+                  ],
                 ),
-                borderData: FlBorderData(show: false),
-                minX: 0,
-                maxX: 6,
-                minY: 0,
-                maxY: 100,
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: controller.lineChartData,
-                    isCurved: true,
-                    color: Colors.blue,
-                    barWidth: 4,
-                    isStrokeCapRound: true,
-                    dotData: FlDotData(show: true), // Titik bisa ditekan!
-                    belowBarData: BarAreaData(show: true, color: Colors.blue.withOpacity(0.1)),
-                  ),
-                ],
-              ),
-            )),
+              );
+
+              // 2. Tentukan Lebar Area (Fleksibel)
+              double chartWidth = controller.isMingguan.value ? double.infinity : (controller.lineSpots.length * 30.0).clamp(400.0, 1500.0);
+
+              // 3. Pasang Scroll Horizontal jika Bulanan
+              return controller.isMingguan.value 
+                ? chartWidget 
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: SizedBox(width: chartWidth, child: chartWidget),
+                  );
+            }),
           ),
         ],
       ),
@@ -238,31 +260,51 @@ class AnalitikView extends GetView<AnalitikController> {
           const SizedBox(height: 24),
           SizedBox(
             height: 200,
-            child: Obx(() => BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                maxY: 12,
-                barTouchData: BarTouchData(enabled: true), // Muncul angka saat disentuh
-                titlesData: FlTitlesData(
-                  rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (value, meta) {
-                        const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-                        if (value.toInt() >= 0 && value.toInt() < days.length) {
-                          return Padding(padding: const EdgeInsets.only(top: 8), child: Text(days[value.toInt()], style: const TextStyle(fontSize: 12)));
-                        }
-                        return const Text('');
-                      },
+            child: Obx(() {
+              Widget chartWidget = BarChart(
+                BarChartData(
+                  alignment: BarChartAlignment.spaceAround,
+                  maxY: 12,
+                  barTouchData: BarTouchData(enabled: true), 
+                  titlesData: FlTitlesData(
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (value, meta) {
+                          if (controller.isMingguan.value) {
+                            const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+                            if (value.toInt() >= 0 && value.toInt() < days.length) {
+                              return Padding(padding: const EdgeInsets.only(top: 8), child: Text(days[value.toInt()], style: const TextStyle(fontSize: 11)));
+                            }
+                          } else {
+                            if (value.toInt() % 5 == 0) {
+                              return Padding(padding: const EdgeInsets.only(top: 8), child: Text('${value.toInt() + 1}', style: const TextStyle(fontSize: 10)));
+                            }
+                          }
+                          return const Text('');
+                        },
+                      ),
                     ),
                   ),
+                  borderData: FlBorderData(show: false),
+                  barGroups: controller.barChartData,
                 ),
-                borderData: FlBorderData(show: false),
-                barGroups: controller.barChartData,
-              ),
-            )),
+              );
+
+              // 2. Tentukan Lebar Area (Fleksibel berdasarkan jumlah data)
+              double chartWidth = controller.isMingguan.value ? double.infinity : (controller.barGroups.length * 35.0).clamp(400.0, 1500.0);
+
+              // 3. Pasang Scroll Horizontal jika Bulanan
+              return controller.isMingguan.value 
+                ? chartWidget 
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: SizedBox(width: chartWidth, child: chartWidget),
+                  );
+            }),
           ),
         ],
       ),

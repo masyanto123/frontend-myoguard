@@ -37,7 +37,7 @@ class TentangAkunController extends GetxController {
     isLoading.value = true;
     try {
       var response = await http.put(
-        Uri.parse('http://172.20.10.13:5000/api/ganti-password'),
+        Uri.parse('http://192.168.18.6:5000/api/ganti-password'),
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${box.read('token')}"},
         body: jsonEncode({
           "password_lama": oldPassC.text,

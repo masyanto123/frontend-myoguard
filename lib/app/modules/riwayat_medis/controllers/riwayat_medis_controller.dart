@@ -49,7 +49,7 @@ class RiwayatMedisController extends GetxController {
       String durasiToSave = menggunakanKacamata.value ? lamaBerkacamata.value : "Tidak Pakai";
 
       var response = await http.put(
-        Uri.parse('http://172.20.10.13:5000/api/update-riwayat-medis'),
+        Uri.parse('http://192.168.18.6:5000/api/update-riwayat-medis'),
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${box.read('token')}"},
         body: jsonEncode({
           "sph": double.tryParse(sphC.text) ?? 0.0,

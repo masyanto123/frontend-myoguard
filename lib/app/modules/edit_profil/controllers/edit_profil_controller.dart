@@ -60,7 +60,7 @@ class EditProfilController extends GetxController {
     try {
       var response = await http.put(
         // 🔥 PERBAIKAN IP ADDRESS: Mengubah .6 menjadi .7
-        Uri.parse('http://172.20.10.13:5000/api/update-profil-dasar'),
+        Uri.parse('http://192.168.18.6:5000/api/update-profil-dasar'),
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${box.read('token')}"},
         body: jsonEncode({
           "nama": namaC.text.trim(),
