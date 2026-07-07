@@ -18,7 +18,7 @@ class EditProfilController extends GetxController {
 
   // 🔥 PERBAIKAN 1: Pisahkan Base URL agar mudah diganti dan dibaca. 
   // Pastikan tidak ada spasi di dalam string ini.
-  final String baseUrl = "http://172.20.10.13:5000";
+  final String baseUrl = "http://192.168.18.20:5000";
 
   @override
   void onInit() {

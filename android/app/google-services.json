@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "14786566720",
-    "project_id": "myoguard-af03f",
-    "storage_bucket": "myoguard-af03f.firebasestorage.app"
+    "project_number": "845685792253",
+    "project_id": "myoguard-ecc09",
+    "storage_bucket": "myoguard-ecc09.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:14786566720:android:3725ad8a9edc11b528dda5",
+        "mobilesdk_app_id": "1:845685792253:android:a76bc1fcd4202083418d94",
         "android_client_info": {
           "package_name": "com.example.manual_capston"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyB-kYiLRQl7ZdfzyRNg8TbSthKmxOvn07A"
+          "current_key": "AIzaSyBShrlFJ2O0bQ-5EzGTAU6rmOZAHxdiW_k"
         }
       ],
       "services": {

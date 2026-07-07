@@ -169,7 +169,7 @@ class LoginView extends GetView<LoginController> {
                   SizedBox(
                     width: double.infinity,
                     height: 55,
-                    child: OutlinedButton(
+                    child: Obx(() => OutlinedButton(
                       onPressed: controller.isLoading.value ? null : () => controller.loginWithGoogle(),
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
@@ -198,7 +198,7 @@ class LoginView extends GetView<LoginController> {
                           ),
                         ],
                       ),
-                    ),
+                    )),  // tutup Obx(() => OutlinedButton(
                   ),
                   
                   const SizedBox(height: 40),

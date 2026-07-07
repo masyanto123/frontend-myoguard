@@ -12,7 +12,7 @@ import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
 // 🔥 Perhatikan tambahan 'with WidgetsBindingObserver' di sini
 class ModeGuardController extends GetxController with WidgetsBindingObserver {
-  final String baseUrl = 'http:// 192.168.18.20:5000';
+  final String baseUrl = 'http://192.168.18.20:5000';
   final box = GetStorage();
 
   // --- VARIABEL UNTUK UI ---
@@ -21,6 +21,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   var blinkRate = 0.obs;
   var sessionTime = "00:00".obs;
   Rx<Color> statusColor = Colors.grey.obs; 
+  var isCalibrating = false.obs;
 
   // --- VARIABEL KAMERA & AI ---
   CameraController? cameraController;
@@ -33,11 +34,9 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   Timer? _patrolTimer;
   int _secondsElapsed = 0;
 
-  // --- LOGIKA SIKLUS AI (BURST 7 DETIK) ---
-  DateTime _faseMulaiPatroli = DateTime.now();
+  // --- LOGIKA SIKLUS AI ---
   int _jumlahKedipanMenitIni = 0;
   bool _isBlinkingState = false;
-  bool _sudahKirimDataMenitIni = false;
 
   @override
   void onInit() {
@@ -77,8 +76,6 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
 
       if (!isGuardActive.value) return;
 
-      _faseMulaiPatroli = DateTime.now(); 
-      _sudahKirimDataMenitIni = false;
       _jumlahKedipanMenitIni = 0;
 
       await cameraController!.startImageStream((CameraImage image) {
@@ -94,21 +91,6 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _processCameraImage(CameraImage image) async {
     if (image.planes.isEmpty || image.planes[0].bytes.isEmpty) return;
-
-    final sekarang = DateTime.now();
-    final selisihDetik = sekarang.difference(_faseMulaiPatroli).inSeconds;
-
-    if (selisihDetik >= 7) {
-      if (!_sudahKirimDataMenitIni) {
-        _sudahKirimDataMenitIni = true; 
-        
-        int estimasiBlinkRate = ((_jumlahKedipanMenitIni / 7) * 60).round();
-        blinkRate.value = estimasiBlinkRate;
-        
-        _sendDataToFlaskBackend(distanceValue.value, estimasiBlinkRate);
-      }
-      return; 
-    }
 
     if (_isProcessingFrame) return;
     _isProcessingFrame = true;
@@ -167,8 +149,9 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
           if (mataTertutup) {
             if (!_isBlinkingState) {
               _jumlahKedipanMenitIni++; 
+              blinkRate.value++; 
               _isBlinkingState = true;
-              print("✅ KEDIPAN MASUK! Total sementara: $_jumlahKedipanMenitIni");
+              print("✅ KEDIPAN MASUK! Menit ini: $_jumlahKedipanMenitIni, Sesi: ${blinkRate.value}");
             }
           } else {
             _isBlinkingState = false; 
@@ -199,8 +182,10 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   void _startPatrolLoop() {
     _patrolTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
       if (isGuardActive.value) {
-        _faseMulaiPatroli = DateTime.now();
-        _sudahKirimDataMenitIni = false;
+        // Kirim data jarak saat ini dan jumlah kedipan aktual dalam 1 menit terakhir
+        _sendDataToFlaskBackend(distanceValue.value, _jumlahKedipanMenitIni);
+        
+        // Reset hitungan menit ini untuk memulai siklus baru
         _jumlahKedipanMenitIni = 0;
       }
     });
@@ -239,6 +224,8 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
 
     if (!isGuardActive.value) {
       isGuardActive.value = true;
+      blinkRate.value = 0;
+      _jumlahKedipanMenitIni = 0;
       
       await FlutterOverlayWindow.showOverlay(
         enableDrag: true, 
@@ -368,12 +355,80 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
     sessionTime.value = "00:00";
   }
 
-  void calibrateDistance() {
+  Future<void> calibrateDistance() async {
+    // 1. Set status kalibrasi aktif agar camera stream tidak return early
+    isCalibrating.value = true;
+    
+    // 2. Reset nilai jarak saat ini agar mendapat nilai yang fresh
+    distanceValue.value = 0;
+
+    // 3. Tampilkan dialog loading untuk memberi feedback visual premium kepada user
+    Get.dialog(
+      const Center(
+        child: Card(
+          margin: EdgeInsets.symmetric(horizontal: 40),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2052D9)),
+                ),
+                SizedBox(height: 16),
+                Text(
+                  "Sedang Mendeteksi Wajah...",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  "Mohon posisikan wajah Anda di depan kamera dan tunggu sebentar.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      barrierDismissible: false,
+    );
+
+    // 4. Tunggu maksimal 3 detik sampai wajah terdeteksi (distanceValue > 0)
+    int retries = 30; // 30 kali loop * 100ms = 3000ms (3 detik)
+    while (retries > 0 && distanceValue.value == 0) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      retries--;
+    }
+
+    // 5. Tutup dialog loading
+    if (Get.isDialogOpen ?? false) {
+      Get.back();
+    }
+
+    // 6. Matikan status kalibrasi agar kembali ke siklus hemat baterai normal
+    isCalibrating.value = false;
+
+    // 7. Simpan nilai jika berhasil terdeteksi, atau tampilkan pesan gagal
     if (distanceValue.value > 0) {
       box.write('safe_distance', distanceValue.value);
-      Get.snackbar("Kalibrasi Berhasil", "Jarak aman Anda: ${distanceValue.value} cm", backgroundColor: Colors.green, colorText: Colors.white);
+      Get.snackbar(
+        "Kalibrasi Berhasil", 
+        "Jarak aman Anda: ${distanceValue.value} cm", 
+        backgroundColor: Colors.green, 
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 3),
+      );
     } else {
-      Get.snackbar("Kalibrasi Gagal", "Wajah tidak terdeteksi.", backgroundColor: Colors.redAccent, colorText: Colors.white);
+      Get.snackbar(
+        "Kalibrasi Gagal", 
+        "Wajah tidak terdeteksi. Pastikan pencahayaan cukup dan wajah terlihat jelas di kamera.", 
+        backgroundColor: Colors.redAccent, 
+        colorText: Colors.white,
+        snackPosition: SnackPosition.TOP,
+        duration: const Duration(seconds: 4),
+      );
     }
   }
 

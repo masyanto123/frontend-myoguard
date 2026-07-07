@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 class TentangAkunController extends GetxController {
+  final String baseUrl = 'http://192.168.18.20:5000';
   var isLoading = false.obs;
   var isObscureOld = true.obs;
   var isObscureNew = true.obs;
@@ -37,7 +38,7 @@ class TentangAkunController extends GetxController {
     isLoading.value = true;
     try {
       var response = await http.put(
-        Uri.parse('http://172.20.10.13:5000/api/ganti-password'),
+        Uri.parse('$baseUrl/api/ganti-password'),
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${box.read('token')}"},
         body: jsonEncode({
           "password_lama": oldPassC.text,

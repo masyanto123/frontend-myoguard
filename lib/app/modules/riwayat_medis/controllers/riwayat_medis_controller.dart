@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../../profil/controllers/profil_controller.dart';
 
 class RiwayatMedisController extends GetxController {
+  final String baseUrl = 'http://192.168.18.20:5000';
   var isLoading = false.obs;
   final box = GetStorage();
 
@@ -49,7 +50,7 @@ class RiwayatMedisController extends GetxController {
       String durasiToSave = menggunakanKacamata.value ? lamaBerkacamata.value : "Tidak Pakai";
 
       var response = await http.put(
-        Uri.parse('http://172.20.10.13:5000/api/update-riwayat-medis'),
+        Uri.parse('$baseUrl/api/update-riwayat-medis'),
         headers: {"Content-Type": "application/json", "Authorization": "Bearer ${box.read('token')}"},
         body: jsonEncode({
           "sph": double.tryParse(sphC.text) ?? 0.0,

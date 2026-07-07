@@ -3,24 +3,33 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'app/routes/app_pages.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+// 1. Tambahkan import ini
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart'; 
 
 void main() async {
   // 1. Pastikan inisialisasi sistem siap
   WidgetsFlutterBinding.ensureInitialized();
   
-  // 2. Inisialisasi GetStorage
+  // 2. Tambahkan inisialisasi Firebase di sini
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  
+  // 3. Inisialisasi GetStorage
   await GetStorage.init(); 
 
   runApp(
     GetMaterialApp(
       title: "MyoGuard",
-      // 🔥 PAKSA MULAI DARI SPLASH agar muncul 6 detik
       initialRoute: Routes.SPLASH, 
       getPages: AppPages.routes,
       debugShowCheckedModeBanner: false,
     ),
   );
 }
+
+// ... (kode overlayMain dan MyoGuardOverlayUI tetap sama di bawahnya)
 
 // =========================================================================
 // 🔥 KODE KHUSUS UNTUK CINCIN MELAYANG (FLOATING OVERLAY) 🔥

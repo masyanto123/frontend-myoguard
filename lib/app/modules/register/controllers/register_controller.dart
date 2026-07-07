@@ -17,6 +17,7 @@ class RegisterController extends GetxController {
   final usernameController = TextEditingController();
   
   final String baseUrl = 'http://192.168.18.20:5000';
+  
   final box = GetStorage();
 
   // Mesin Google MyoGuard
