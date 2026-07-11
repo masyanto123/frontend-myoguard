@@ -4,6 +4,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../../profil/controllers/profil_controller.dart';
+import '../../../config/api_config.dart';
 
 class EditProfilController extends GetxController {
   var isLoading = false.obs;
@@ -11,28 +12,37 @@ class EditProfilController extends GetxController {
 
   final namaC = TextEditingController();
   final tglLahirC = TextEditingController();
-  final umurC = TextEditingController(); 
-  
-  var selectedPekerjaan = "Mahasiswa".obs;
-  final List<String> opsiPekerjaan = ["Mahasiswa", "Karyawan", "PNS", "Freelance", "Pelajar", "Lainnya"];
+  final umurC = TextEditingController();
 
-  // 🔥 PERBAIKAN 1: Pisahkan Base URL agar mudah diganti dan dibaca. 
-  // Pastikan tidak ada spasi di dalam string ini.
-  final String baseUrl = "http://192.168.18.20:5000";
+  var selectedPekerjaan = "Mahasiswa".obs;
+  final List<String> opsiPekerjaan = [
+    "Mahasiswa",
+    "Karyawan",
+    "PNS",
+    "Freelance",
+    "Pelajar",
+    "Lainnya"
+  ];
+
+  // ✅ Menggunakan konfigurasi terpusat dari ApiConfig
+  final String baseUrl = ApiConfig.baseUrl;
 
   @override
   void onInit() {
     super.onInit();
     namaC.text = box.read('nama') ?? '';
     tglLahirC.text = box.read('tanggal_lahir') ?? '';
-    
+
     var savedUmur = box.read('umur');
-    umurC.text = (savedUmur == null || savedUmur == 0) ? '' : savedUmur.toString();
-    
+    umurC.text =
+        (savedUmur == null || savedUmur == 0) ? '' : savedUmur.toString();
+
     // Mencegah layar merah/error asersi jika data kosong
     String? pekerjaanSaved = box.read('pekerjaan');
-    if (pekerjaanSaved == null || pekerjaanSaved.trim().isEmpty || !opsiPekerjaan.contains(pekerjaanSaved)) {
-      selectedPekerjaan.value = "Mahasiswa"; 
+    if (pekerjaanSaved == null ||
+        pekerjaanSaved.trim().isEmpty ||
+        !opsiPekerjaan.contains(pekerjaanSaved)) {
+      selectedPekerjaan.value = "Mahasiswa";
     } else {
       selectedPekerjaan.value = pekerjaanSaved;
     }
@@ -43,8 +53,9 @@ class EditProfilController extends GetxController {
     DateTime hariIni = DateTime.now();
     int umur = hariIni.year - tanggalLahir.year;
 
-    if (hariIni.month < tanggalLahir.month || 
-       (hariIni.month == tanggalLahir.month && hariIni.day < tanggalLahir.day)) {
+    if (hariIni.month < tanggalLahir.month ||
+        (hariIni.month == tanggalLahir.month &&
+            hariIni.day < tanggalLahir.day)) {
       umur--;
     }
 
@@ -53,27 +64,31 @@ class EditProfilController extends GetxController {
 
   Future<void> simpanProfilDasar() async {
     if (namaC.text.trim().isEmpty) {
-      Get.snackbar("Peringatan", "Nama lengkap wajib diisi!", backgroundColor: Colors.orange, colorText: Colors.white);
+      Get.snackbar("Peringatan", "Nama lengkap wajib diisi!",
+          backgroundColor: Colors.orange, colorText: Colors.white);
       return;
     }
-    
+
     isLoading.value = true;
     try {
       // 🔥 PERBAIKAN 2: Validasi keberadaan Token sebelum nembak API
       String token = box.read('token') ?? '';
       if (token.isEmpty) {
-        Get.snackbar("Error", "Sesi login tidak valid. Silakan login ulang.", backgroundColor: Colors.redAccent, colorText: Colors.white);
+        Get.snackbar("Error", "Sesi login tidak valid. Silakan login ulang.",
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         isLoading.value = false;
         return;
       }
 
       // 🔥 PERBAIKAN 3: Menggunakan .trim() pada URL untuk memastikan tidak ada spasi (%20)
       var url = Uri.parse('$baseUrl/api/update-profil-dasar'.trim());
-      
-      var response = await http.put(
+
+      // Ubah bagian ini:
+      var response = await http.post(
+        // Gunakan POST, bukan PUT
         url,
         headers: {
-          "Content-Type": "application/json", 
+          "Content-Type": "application/json",
           "Authorization": "Bearer $token"
         },
         body: jsonEncode({
@@ -83,7 +98,7 @@ class EditProfilController extends GetxController {
           "pekerjaan": selectedPekerjaan.value
         }),
       );
-      
+
       if (response.statusCode == 200) {
         // Simpan ke local storage
         box.write('nama', namaC.text.trim());
@@ -95,9 +110,10 @@ class EditProfilController extends GetxController {
         if (Get.isRegistered<ProfilController>()) {
           Get.find<ProfilController>().loadUserData();
         }
-        
+
         Get.back();
-        Get.snackbar("Sukses", "Profil dasar berhasil diperbarui!", backgroundColor: Colors.green, colorText: Colors.white);
+        Get.snackbar("Sukses", "Profil dasar berhasil diperbarui!",
+            backgroundColor: Colors.green, colorText: Colors.white);
       } else {
         // 🔥 PERBAIKAN 4: Ekstraksi pesan error dari backend JSON (jika Flask mengirim respons 'message')
         String errorMessage = "Gagal menyimpan. Kode: ${response.statusCode}";
@@ -107,15 +123,18 @@ class EditProfilController extends GetxController {
             errorMessage = errorData['message'];
           }
         } catch (_) {}
-        
-        Get.snackbar("Gagal", errorMessage, backgroundColor: Colors.redAccent, colorText: Colors.white);
+
+        Get.snackbar("Gagal", errorMessage,
+            backgroundColor: Colors.redAccent, colorText: Colors.white);
         print("Response body error: ${response.body}");
       }
     } catch (e) {
-      print("Error Update Profil: $e"); 
-      Get.snackbar("Koneksi Gagal", "Sistem gagal terhubung ke backend. Pastikan server menyala.", backgroundColor: Colors.redAccent, colorText: Colors.white);
-    } finally { 
-      isLoading.value = false; 
+      print("Error Update Profil: $e");
+      Get.snackbar("Koneksi Gagal",
+          "Sistem gagal terhubung ke backend. Pastikan server menyala.",
+          backgroundColor: Colors.redAccent, colorText: Colors.white);
+    } finally {
+      isLoading.value = false;
     }
   }
 

@@ -3,9 +3,10 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import '../../../config/api_config.dart';
 
 class TentangAkunController extends GetxController {
-  final String baseUrl = 'http://192.168.18.20:5000';
+  final String baseUrl = ApiConfig.baseUrl;
   var isLoading = false.obs;
   var isObscureOld = true.obs;
   var isObscureNew = true.obs;

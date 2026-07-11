@@ -7,9 +7,10 @@ import 'package:get_storage/get_storage.dart';
 import '../../../routes/app_pages.dart';
 import '../../profil/controllers/profil_controller.dart';
 import '../../home/controllers/home_controller.dart';
+import '../../../config/api_config.dart';
 
 class OtpController extends GetxController {
-  final String baseUrl = 'http://192.168.18.20:5000';
+  final String baseUrl = ApiConfig.baseUrl;
   final box = GetStorage();
 
   final email = ''.obs;

@@ -7,12 +7,13 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:get_storage/get_storage.dart';
-import 'package:flutter/foundation.dart'; 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
+import '../../../config/api_config.dart';
 
 // 🔥 Perhatikan tambahan 'with WidgetsBindingObserver' di sini
 class ModeGuardController extends GetxController with WidgetsBindingObserver {
-  final String baseUrl = 'http://192.168.18.20:5000';
+  final String baseUrl = ApiConfig.baseUrl;
   final box = GetStorage();
 
   // --- VARIABEL UNTUK UI ---
@@ -20,7 +21,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   var distanceValue = 0.obs;
   var blinkRate = 0.obs;
   var sessionTime = "00:00".obs;
-  Rx<Color> statusColor = Colors.grey.obs; 
+  Rx<Color> statusColor = Colors.grey.obs;
   var isCalibrating = false.obs;
 
   // --- VARIABEL KAMERA & AI ---
@@ -28,7 +29,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   FaceDetector? _faceDetector;
   var isCameraInitialized = false.obs;
   bool _isProcessingFrame = false;
-  
+
   // --- TIMERS ---
   Timer? _sessionTimer;
   Timer? _patrolTimer;
@@ -41,7 +42,8 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   @override
   void onInit() {
     super.onInit();
-    WidgetsBinding.instance.addObserver(this); // 🔥 Daftarkan pemantau siklus minimize/resume
+    WidgetsBinding.instance
+        .addObserver(this); // 🔥 Daftarkan pemantau siklus minimize/resume
     _initForegroundTask();
     _initFaceDetector();
   }
@@ -49,7 +51,8 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   void _initFaceDetector() {
     final options = FaceDetectorOptions(
       enableClassification: true, // Wajib untuk baca mata
-      performanceMode: FaceDetectorMode.fast, // Gunakan mode cepat agar tidak delay
+      performanceMode:
+          FaceDetectorMode.fast, // Gunakan mode cepat agar tidak delay
       // Hapus enableTracking agar RAM Poco Pad tidak terbagi
     );
     _faceDetector = FaceDetector(options: options);
@@ -66,7 +69,8 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
         frontCamera,
         ResolutionPreset.medium,
         enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.nv21, // 🔥 Format paling stabil untuk Android
+        imageFormatGroup:
+            ImageFormatGroup.nv21, // 🔥 Format paling stabil untuk Android
       );
 
       await cameraController!.initialize();
@@ -83,7 +87,6 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
           _processCameraImage(image);
         }
       });
-      
     } catch (e) {
       print("❌ Kamera gagal diinisialisasi: $e");
     }
@@ -108,19 +111,19 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
         bytes: bytes,
         metadata: InputImageMetadata(
           size: Size(image.width.toDouble(), image.height.toDouble()),
-          rotation: rotation, 
-          format: InputImageFormat.nv21, 
+          rotation: rotation,
+          format: InputImageFormat.nv21,
           bytesPerRow: image.planes[0].bytesPerRow,
         ),
       );
-      
+
       final List<Face> faces = await _faceDetector!.processImage(inputImage);
 
       if (faces.isNotEmpty) {
         Face face = faces.first;
 
-      // 1. Hitung Jarak
-      // 1. Deteksi otomatis posisi tablet (Portrait atau Landscape)
+        // 1. Hitung Jarak
+        // 1. Deteksi otomatis posisi tablet (Portrait atau Landscape)
         bool isPortrait = Get.height > Get.width;
 
         // 2. Pilih Konstanta Ajaib berdasarkan posisi
@@ -130,31 +133,34 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
         // 3. Hitung Jarak Jitu
         double faceWidth = face.boundingBox.width;
         int estimatedDistance = (konstanta / faceWidth).round();
-        
+
         // 4. Batas wajar agar angka tidak lompat ekstrem saat wajah keluar frame
         if (estimatedDistance < 10) estimatedDistance = 10;
         if (estimatedDistance > 150) estimatedDistance = 150;
-        
+
         distanceValue.value = estimatedDistance;
 
         // 2. Hitung Kedipan (Versi Kalibrasi)
-        if (face.leftEyeOpenProbability != null && face.rightEyeOpenProbability != null) {
-          
+        if (face.leftEyeOpenProbability != null &&
+            face.rightEyeOpenProbability != null) {
           // 🔥 NYALAKAN PRINT INI SEMENTARA UNTUK MELIHAT ANGKA ASLI DI TERMINAL
-          print("👁️ Buka Mata -> Kiri: ${face.leftEyeOpenProbability!.toStringAsFixed(2)} | Kanan: ${face.rightEyeOpenProbability!.toStringAsFixed(2)}");
+          print(
+              "👁️ Buka Mata -> Kiri: ${face.leftEyeOpenProbability!.toStringAsFixed(2)} | Kanan: ${face.rightEyeOpenProbability!.toStringAsFixed(2)}");
 
           // Longgarkan threshold ke 0.6 (60% tertutup sudah dihitung kedip)
-          bool mataTertutup = face.leftEyeOpenProbability! < 0.6 && face.rightEyeOpenProbability! < 0.6;
-          
+          bool mataTertutup = face.leftEyeOpenProbability! < 0.6 &&
+              face.rightEyeOpenProbability! < 0.6;
+
           if (mataTertutup) {
             if (!_isBlinkingState) {
-              _jumlahKedipanMenitIni++; 
-              blinkRate.value++; 
+              _jumlahKedipanMenitIni++;
+              blinkRate.value++;
               _isBlinkingState = true;
-              print("✅ KEDIPAN MASUK! Menit ini: $_jumlahKedipanMenitIni, Sesi: ${blinkRate.value}");
+              print(
+                  "✅ KEDIPAN MASUK! Menit ini: $_jumlahKedipanMenitIni, Sesi: ${blinkRate.value}");
             }
           } else {
-            _isBlinkingState = false; 
+            _isBlinkingState = false;
           }
         } else {
           print("⚠️ AI Buta: Mata tidak terbaca oleh sensor");
@@ -184,7 +190,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
       if (isGuardActive.value) {
         // Kirim data jarak saat ini dan jumlah kedipan aktual dalam 1 menit terakhir
         _sendDataToFlaskBackend(distanceValue.value, _jumlahKedipanMenitIni);
-        
+
         // Reset hitungan menit ini untuk memulai siklus baru
         _jumlahKedipanMenitIni = 0;
       }
@@ -193,21 +199,30 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _sendDataToFlaskBackend(int jarak, int rateKedipan) async {
     int userId = box.read('userId') ?? 0;
-    if (userId == 0) return;
+    if (userId == 0) {
+      print("⚠️ [GUARD SYNC] Lewati: userId = 0 (belum login)");
+      return;
+    }
 
     try {
+      print("📤 [GUARD SYNC] Kirim data → user_id=$userId, jarak=$jarak cm, kedipan=$rateKedipan bpm");
       var url = Uri.parse('$baseUrl/api/guard-mode/evaluate');
-      await http.post(
+      final response = await http.post(
         url,
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({
           "user_id": userId,
           "jarak_cm": jarak,
-          "kedipan_per_menit": rateKedipan, 
+          "kedipan_per_menit": rateKedipan,
         }),
       );
+      if (response.statusCode == 200) {
+        print("✅ [GUARD SYNC] Data berhasil masuk ke Neon!");
+      } else {
+        print("🔴 [GUARD SYNC ERROR] Status ${response.statusCode}: ${response.body}");
+      }
     } catch (e) {
-      print("Gagal sync backend: $e");
+      print("🔴 [GUARD SYNC] Gagal sync backend: $e");
     }
   }
 
@@ -215,10 +230,11 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
     bool isOverlayGranted = await FlutterOverlayWindow.isPermissionGranted();
     if (!isOverlayGranted) {
       bool? reqOverlay = await FlutterOverlayWindow.requestPermission();
-      if (reqOverlay != true) return; 
+      if (reqOverlay != true) return;
     }
 
-    if (await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
+    if (await FlutterForegroundTask.checkNotificationPermission() !=
+        NotificationPermission.granted) {
       await FlutterForegroundTask.requestNotificationPermission();
     }
 
@@ -226,89 +242,92 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
       isGuardActive.value = true;
       blinkRate.value = 0;
       _jumlahKedipanMenitIni = 0;
-      
+
       await FlutterOverlayWindow.showOverlay(
-        enableDrag: true, 
+        enableDrag: true,
         overlayTitle: "MyoGuard AI",
         overlayContent: "Memantau kesehatan mata...",
         flag: OverlayFlag.defaultFlag,
-        alignment: OverlayAlignment.topRight, 
-        width: 300, 
+        alignment: OverlayAlignment.topRight,
+        width: 300,
         height: 300,
       );
 
       await Future.delayed(const Duration(milliseconds: 500));
-      await _initCamera(); 
+      await _initCamera();
 
       FlutterForegroundTask.startService(
         notificationTitle: 'MyoGuard Sedang Aktif',
         notificationText: 'Menjaga kesehatan mata Anda...',
       );
-      
-      _startSessionTimer();
-      _startPatrolLoop(); 
-        
-      Get.snackbar("Mode Guard Aktif", "Kamera dan Pemantau AI berjalan.", backgroundColor: Colors.green, colorText: Colors.white);
 
+      _startSessionTimer();
+      _startPatrolLoop();
+
+      Get.snackbar("Mode Guard Aktif", "Kamera dan Pemantau AI berjalan.",
+          backgroundColor: Colors.green, colorText: Colors.white);
     } else {
       isGuardActive.value = false;
       _stopSessionTimer();
       _patrolTimer?.cancel();
-      
-      await FlutterOverlayWindow.closeOverlay(); 
-      
+
+      await FlutterOverlayWindow.closeOverlay();
+
       if (cameraController != null) {
         try {
           await cameraController!.stopImageStream();
         } catch (_) {}
-        
+
         await Future.delayed(const Duration(milliseconds: 200));
         await cameraController!.dispose();
         cameraController = null;
         isCameraInitialized.value = false;
       }
-      
+
       await FlutterForegroundTask.stopService();
-      
+
       distanceValue.value = 0;
       blinkRate.value = 0;
       statusColor.value = Colors.grey;
 
-      Get.snackbar("Mode Guard Nonaktif", "Sistem pemantauan dihentikan.", backgroundColor: Colors.orange, colorText: Colors.white);
+      Get.snackbar("Mode Guard Nonaktif", "Sistem pemantauan dihentikan.",
+          backgroundColor: Colors.orange, colorText: Colors.white);
     }
   }
 
   // 🔥 FUNGSI SIKLUS HIDUP (Aplikasi di-minimize / dibuka kembali)
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-  final CameraController? cameraController = this.cameraController; // Ganti dengan nama variabel controllermu
+    final CameraController? cameraController =
+        this.cameraController; // Ganti dengan nama variabel controllermu
 
-  // Jika kamera belum terinisialisasi, abaikan
-  if (cameraController == null || !cameraController.value.isInitialized) {
-    return;
-  }
-
-  if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-    // ⏸️ APLIKASI DI-MINIMIZE
-    print("⏸️ [LIFECYCLE] Aplikasi di-minimize, mematikan kamera sepenuhnya.");
-    
-    // 1. Hentikan stream jika sedang berjalan
-    if (cameraController.value.isStreamingImages) {
-      cameraController.stopImageStream();
+    // Jika kamera belum terinisialisasi, abaikan
+    if (cameraController == null || !cameraController.value.isInitialized) {
+      return;
     }
-    
-    // 2. WAJIB: Dispose kamera agar memori di Android benar-benar bersih
-    cameraController.dispose();
-    
-  } else if (state == AppLifecycleState.resumed) {
-    // ▶️ APLIKASI DIBUKA KEMBALI
-    print("▶️ [LIFECYCLE] Aplikasi dibuka, inisialisasi ulang kamera...");
-    
-    // 3. Panggil ulang fungsi inisialisasi kamera dari awal
-    // Ganti 'initCamera()' dengan nama fungsi yang kamu pakai untuk menyalakan kamera pertama kali
-    _initCamera(); 
+
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      // ⏸️ APLIKASI DI-MINIMIZE
+      print(
+          "⏸️ [LIFECYCLE] Aplikasi di-minimize, mematikan kamera sepenuhnya.");
+
+      // 1. Hentikan stream jika sedang berjalan
+      if (cameraController.value.isStreamingImages) {
+        cameraController.stopImageStream();
+      }
+
+      // 2. WAJIB: Dispose kamera agar memori di Android benar-benar bersih
+      cameraController.dispose();
+    } else if (state == AppLifecycleState.resumed) {
+      // ▶️ APLIKASI DIBUKA KEMBALI
+      print("▶️ [LIFECYCLE] Aplikasi dibuka, inisialisasi ulang kamera...");
+
+      // 3. Panggil ulang fungsi inisialisasi kamera dari awal
+      // Ganti 'initCamera()' dengan nama fungsi yang kamu pakai untuk menyalakan kamera pertama kali
+      _initCamera();
+    }
   }
-}
 
   // --- UTILITY & STOPWATCH LAYER ---
   void _initForegroundTask() {
@@ -330,7 +349,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
         playSound: false,
       ),
       foregroundTaskOptions: const ForegroundTaskOptions(
-        interval: 5000, 
+        interval: 5000,
         isOnceEvent: false,
         autoRunOnBoot: true,
         allowWakeLock: true,
@@ -346,7 +365,8 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
       _secondsElapsed++;
       int minutes = _secondsElapsed ~/ 60;
       int seconds = _secondsElapsed % 60;
-      sessionTime.value = "${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}";
+      sessionTime.value =
+          "${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}";
     });
   }
 
@@ -358,7 +378,7 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
   Future<void> calibrateDistance() async {
     // 1. Set status kalibrasi aktif agar camera stream tidak return early
     isCalibrating.value = true;
-    
+
     // 2. Reset nilai jarak saat ini agar mendapat nilai yang fresh
     distanceValue.value = 0;
 
@@ -378,7 +398,10 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
                 SizedBox(height: 16),
                 Text(
                   "Sedang Mendeteksi Wajah...",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87),
                 ),
                 SizedBox(height: 6),
                 Text(
@@ -413,18 +436,18 @@ class ModeGuardController extends GetxController with WidgetsBindingObserver {
     if (distanceValue.value > 0) {
       box.write('safe_distance', distanceValue.value);
       Get.snackbar(
-        "Kalibrasi Berhasil", 
-        "Jarak aman Anda: ${distanceValue.value} cm", 
-        backgroundColor: Colors.green, 
+        "Kalibrasi Berhasil",
+        "Jarak aman Anda: ${distanceValue.value} cm",
+        backgroundColor: Colors.green,
         colorText: Colors.white,
         snackPosition: SnackPosition.TOP,
         duration: const Duration(seconds: 3),
       );
     } else {
       Get.snackbar(
-        "Kalibrasi Gagal", 
-        "Wajah tidak terdeteksi. Pastikan pencahayaan cukup dan wajah terlihat jelas di kamera.", 
-        backgroundColor: Colors.redAccent, 
+        "Kalibrasi Gagal",
+        "Wajah tidak terdeteksi. Pastikan pencahayaan cukup dan wajah terlihat jelas di kamera.",
+        backgroundColor: Colors.redAccent,
         colorText: Colors.white,
         snackPosition: SnackPosition.TOP,
         duration: const Duration(seconds: 4),

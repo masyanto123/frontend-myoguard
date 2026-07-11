@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:get_storage/get_storage.dart';
 import '../../../routes/app_pages.dart';
+import '../../../config/api_config.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 // 🔥 Tambahkan import ini agar bisa me-refresh UI secara instan
@@ -20,7 +21,7 @@ class LoginController extends GetxController {
 
   final GoogleSignIn _googleSignIn = GoogleSignIn();
 
-  final String baseUrl = 'http://192.168.18.20:5000';
+  final String baseUrl = ApiConfig.baseUrl;
 
   Future<void> loginWithGoogle() async {
     try {
@@ -63,7 +64,9 @@ class LoginController extends GetxController {
       var data = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
-        if (data['status'] == 'otp_required') {
+        if (data['status'] == 'success') {
+          _simpanSesiDanMasuk(data);
+        } else if (data['status'] == 'otp_required') {
           Get.snackbar("Verifikasi", "Kode OTP telah dikirim ke email kamu",
               backgroundColor: Colors.blue, colorText: Colors.white);
           Get.toNamed(Routes.OTP, arguments: {'email': data['email']});
@@ -258,12 +261,19 @@ class LoginController extends GetxController {
 
       var data = jsonDecode(response.body);
 
-      if (response.statusCode == 200 && data['status'] == 'otp_required') {
-        Get.snackbar("Verifikasi", "Kode OTP telah dikirim ke email kamu",
-            backgroundColor: Colors.blue, colorText: Colors.white);
-        Get.toNamed(Routes.OTP, arguments: {'email': data['email']});
+      if (response.statusCode == 200) {
+        if (data['status'] == 'success') {
+          _simpanSesiDanMasuk(data);
+        } else if (data['status'] == 'otp_required') {
+          Get.snackbar("Verifikasi", "Kode OTP telah dikirim ke email kamu",
+              backgroundColor: Colors.blue, colorText: Colors.white);
+          Get.toNamed(Routes.OTP, arguments: {'email': data['email']});
+        } else {
+          Get.snackbar("Gagal", data['message'] ?? "Email atau password salah",
+              backgroundColor: Colors.redAccent, colorText: Colors.white);
+        }
       } else {
-        Get.snackbar("Gagal", data['message'] ?? "Email atau password salah",
+        Get.snackbar("Gagal", data['message'] ?? "Gagal memproses ke server",
             backgroundColor: Colors.redAccent, colorText: Colors.white);
       }
     } catch (e) {
@@ -276,4 +286,33 @@ class LoginController extends GetxController {
 
   @override
   void onClose() => super.onClose();
+
+  void _simpanSesiDanMasuk(Map<String, dynamic> data) {
+    final box = GetStorage();
+
+    box.write('userId', data['user_id'].toString());
+    box.write('nama', data['nama']);
+    box.write('email', data['email']);
+    box.write('token', data['token']);
+    box.write('login_method', data['login_method'] ?? 'email');
+
+    box.write('tanggal_lahir', data['tanggal_lahir'] ?? '');
+    box.write('umur', data['umur'] ?? 0);
+    box.write('pekerjaan', data['pekerjaan'] ?? '');
+    box.write('status_kacamata', data['status_kacamata'] ?? false);
+    box.write('lama_berkacamata', data['lama_berkacamata'] ?? '');
+    box.write('sph', data['sph'] ?? 0.0);
+    box.write('cyl', data['cyl'] ?? 0.0);
+
+    if (Get.isRegistered<ProfilController>()) {
+      Get.find<ProfilController>().loadUserData();
+    }
+    if (Get.isRegistered<HomeController>()) {
+      Get.find<HomeController>().loadHomeData();
+    }
+
+    Get.snackbar("Sukses", "Selamat datang kembali, ${data['nama']}!",
+        backgroundColor: Colors.green, colorText: Colors.white);
+    Get.offAllNamed(Routes.MAIN);
+  }
 }

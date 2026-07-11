@@ -7,6 +7,7 @@ import 'package:get_storage/get_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart'; 
 import '../../profil/controllers/profil_controller.dart'; 
 import '../../home/controllers/home_controller.dart'; // 🔥 Pastikan import ini ada
+import '../../../config/api_config.dart';
 
 class RegisterController extends GetxController {
   var isPasswordHidden = true.obs;
@@ -16,7 +17,7 @@ class RegisterController extends GetxController {
   final passwordController = TextEditingController();
   final usernameController = TextEditingController();
   
-  final String baseUrl = 'http://192.168.18.20:5000';
+  final String baseUrl = ApiConfig.baseUrl;
   
   final box = GetStorage();
 
@@ -109,6 +110,12 @@ class RegisterController extends GetxController {
             colorText: Colors.white,
             duration: const Duration(seconds: 5)
           );
+        }
+        // KONDISI C: Akun terdaftar tapi butuh verifikasi OTP
+        else if (data['status'] == 'otp_required') {
+          Get.snackbar("Verifikasi", "Kode OTP telah dikirim ke email kamu",
+              backgroundColor: Colors.blue, colorText: Colors.white);
+          Get.toNamed(Routes.OTP, arguments: {'email': data['email']});
         }
       } else {
         Get.snackbar("Gagal", data['message'] ?? "Gagal memproses ke server",
